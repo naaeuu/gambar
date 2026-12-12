@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lukis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+:root{--bg:#13121c;--panel:rgba(34,32,52,.7);--line:rgba(255,255,255,.1);--tx:#ecebf7;--mut:#9795b3;--ac:#8b6cff}
+body.light{--bg:#e8e7f1;--panel:rgba(255,255,255,.78);--line:rgba(20,18,40,.12);--tx:#1d1b2e;--mut:#66647f}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;gap:12px;padding:12px;font:14px/1.4 Sora,system-ui,sans-serif;background:var(--bg);color:var(--tx);overflow:hidden}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(16px)}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 12px}
+.bar b{font-size:16px;margin-right:8px}
+.sp{flex:1}.grp{display:flex;gap:4px}
+button{font:inherit;color:inherit;background:transparent;border:0;border-radius:11px;min-width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:background .15s,box-shadow .15s}
+button:hover:not(:disabled){background:var(--line)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+button svg{width:19px;height:19px}
+.go{background:var(--ac);color:#fff;padding:0 14px}
+.go:hover:not(:disabled){background:var(--ac);filter:brightness(1.1)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr) 232px;gap:12px}
+.rail{display:flex;flex-direction:column;gap:4px;padding:8px}
+.rail button.on{background:var(--ac);color:#fff;box-shadow:0 8px 22px -8px var(--ac)}
+.stage{min-width:0;min-height:0;display:grid;place-items:center;border-radius:16px;border:1px solid var(--line);background:radial-gradient(var(--line) 1px,transparent 1.5px) 0 0/22px 22px}
+.sheet{position:relative;line-height:0;box-shadow:0 30px 60px -20px rgba(0,0,0,.5);border-radius:4px}
+canvas{display:block;background:#fff;cursor:crosshair;touch-action:none;border-radius:4px}
+.gv,.gh{position:absolute;display:none;pointer-events:none;border:0 dashed var(--ac)}
+.gv{left:50%;top:0;bottom:0;border-left-width:1px}
+.gh{top:50%;left:0;right:0;border-top-width:1px}
+.sheet[data-sym="1"] .gv,.sheet[data-sym="2"] .gv,.sheet[data-sym="2"] .gh{display:block}
+.side{padding:14px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+h3{margin:10px 0 0;font-size:13px;color:var(--mut);font-weight:600}
+h3:first-child{margin-top:0}
+.cur{display:flex;align-items:center;gap:10px}
+input[type=color]{width:44px;height:44px;border:0;padding:0;background:none;border-radius:12px;cursor:pointer}
+.pal{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pal button{height:auto;aspect-ratio:1;min-width:0;border:2px solid var(--line);border-radius:10px}
+.pal button.on{border-color:var(--tx);box-shadow:0 0 0 2px var(--ac)}
+label{display:flex;justify-content:space-between;font-size:13px}
+input[type=range]{width:100%;accent-color:var(--ac)}
+.chk{justify-content:flex-start;gap:8px;margin-top:4px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border:1px solid var(--line);border-radius:13px}
+.seg button{height:34px;font-size:12.5px;min-width:0}
+.seg button.on{background:var(--ac);color:#fff}
+.mut{color:var(--mut);font-size:12px;margin:auto 0 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);padding:10px 16px;border-radius:12px;background:var(--tx);color:var(--bg);opacity:0;pointer-events:none;transition:.25s}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto}.rail{flex-direction:row;overflow-x:auto;order:2}.side{order:3;max-height:30vh}.stage{order:1}.go span{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="glass bar">
+  <b id="nm">Lukis</b>
+  <div class="grp">
+    <button id="undo" title="Urungkan (Ctrl+Z)"><i data-lucide="undo-2"></i></button>
+    <button id="redo" title="Ulangi (Ctrl+Y)"><i data-lucide="redo-2"></i></button>
+    <button id="clr" title="Kanvas baru"><i data-lucide="file-plus-2"></i></button>
+  </div>
+  <span class="sp"></span>
+  <div class="grp">
+    <button id="open" title="Buka gambar (atau tempel dengan Ctrl+V)"><i data-lucide="image-up"></i></button>
+    <button id="copy" title="Salin ke clipboard"><i data-lucide="copy"></i></button>
+    <button id="theme" title="Ganti tema"><i data-lucide="sun-moon"></i></button>
+    <button id="save" class="go" title="Simpan sebagai PNG"><i data-lucide="download"></i><span>Simpan PNG</span></button>
+  </div>
+  <input type="file" id="file" accept="image/*" hidden>
+</header>
+<main>
+  <nav class="glass rail" id="rail"></nav>
+  <section class="stage" id="stage"><div class="sheet" id="sheet" data-sym="0"><canvas id="cv"></canvas><i class="gv"></i><i class="gh"></i></div></section>
+  <aside class="glass side">
+    <h3>Warna</h3>
+    <div class="cur"><input type="color" id="col" value="#111111"><code id="hex">#111111</code></div>
+    <div class="pal" id="pal"></div>
+    <h3>Kuas</h3>
+    <label for="size">Ukuran <output id="so">6</output></label>
+    <input type="range" id="size" min="1" max="80" value="6">
+    <label for="alpha">Opasitas <output id="ao">100%</output></label>
+    <input type="range" id="alpha" min="5" max="100" value="100">
+    <label class="chk"><input type="checkbox" id="fill"> Isi bentuk</label>
+    <h3>Simetri</h3>
+    <div class="seg" id="sym"><button data-v="0" class="on">Mati</button><button data-v="1">Cermin</button><button data-v="2">4 arah</button></div>
+    <p class="mut" id="info">1280 × 720 px</p>
+  </aside>
+</main>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),W=1280,H=720;
+const cv=$('#cv'),ctx=cv.getContext('2d',{willReadFrequently:true}),stage=$('#stage');
+cv.width=W;cv.height=H;
+const S={tool:'pen',color:'#111111',size:6,alpha:1,fill:false,sym:0};
+const TOOLS=[['pen','pencil','Pensil','p'],['brush','brush','Kuas lembut','b'],['spray','spray-can','Semprot','s'],['eraser','eraser','Penghapus','e'],['line','minus','Garis','l'],['rect','square','Persegi','r'],['ellipse','circle','Elips','o'],['fill','paint-bucket','Isi warna','f'],['pick','pipette','Pipet warna','i']];
+const COLORS=['#111111','#6b6985','#c9c7dc','#ffffff','#ff4d5e','#ff8a3d','#ffd23f','#9be23a','#1fbf75','#19c3b1','#2e9bff','#3b4bff','#8b6cff','#e44bd6','#ff8fb8','#8b5a3c'];
+const KEYS={};
+$('#rail').innerHTML=TOOLS.map(t=>{KEYS[t[3]]=t[0];return `<button data-t="${t[0]}" title="${t[2]} (${t[3].toUpperCase()})" aria-label="${t[2]}"><i data-lucide="${t[1]}"></i></button>`}).join('');
+$('#pal').innerHTML=COLORS.map(c=>`<button data-c="${c}" style="background:${c}" aria-label="Warna ${c}"></button>`).join('');
+window.lucide&&lucide.createIcons();
+
+function setTool(t){S.tool=t;document.querySelectorAll('#rail button').forEach(b=>b.classList.toggle('on',b.dataset.t===t))}
+function setColor(c){S.color=c;$('#col').value=c;$('#hex').textContent=c;document.querySelectorAll('#pal button').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
+function setSize(v){S.size=Math.max(1,Math.min(80,v));$('#size').value=S.size;$('#so').textContent=S.size}
+$('#rail').onclick=e=>{const b=e.target.closest('button');b&&setTool(b.dataset.t)};
+$('#pal').onclick=e=>{const b=e.target.closest('button');b&&setColor(b.dataset.c)};
+$('#col').oninput=e=>setColor(e.target.value);
+$('#size').oninput=e=>setSize(+e.target.value);
+$('#alpha').oninput=e=>{S.alpha=e.target.value/100;$('#ao').textContent=e.target.value+'%'};
+$('#fill').onchange=e=>S.fill=e.target.checked;
+$('#sym').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.sym=+b.dataset.v;$('#sheet').dataset.sym=S.sym;document.querySelectorAll('#sym button').forEach(x=>x.classList.toggle('on',x===b))};
+setTool('pen');setColor('#111111');
+
+/* riwayat undo/redo */
+ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+let undo=[ctx.getImageData(0,0,W,H)],redo=[];
+const snap=()=>ctx.getImageData(0,0,W,H);
+function sync(){$('#undo').disabled=undo.length<2;$('#redo').disabled=!redo.length}
+function push(){undo.push(snap());if(undo.length>40)undo.shift();redo=[];sync()}
+function undoF(){if(undo.length<2)return;redo.push(undo.pop());ctx.putImageData(undo[undo.length-1],0,0);sync()}
+function redoF(){if(!redo.length)return;const s=redo.pop();undo.push(s);ctx.putImageData(s,0,0);sync()}
+sync();
+
+/* simetri: gambar ulang dengan transformasi cermin */
+const T=[[1,0,0,1,0,0],[-1,0,0,1,W,0],[1,0,0,-1,0,H],[-1,0,0,-1,W,H]];
+function each(fn){const n=S.sym==0?1:S.sym==1?2:4;for(let i=0;i<n;i++){ctx.save();ctx.transform(...T[i]);fn();ctx.restore()}}
+
+let drawing=false,pts=[],base,timer;
+const isShape=()=>['line','rect','ellipse'].includes(S.tool);
+function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+function strokePath(){
+  ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);
+  if(pts.length<3){pts.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));if(pts.length===1)ctx.lineTo(pts[0].x+.01,pts[0].y)}
+  else{for(let i=1;i<pts.length-1;i++){ctx.quadraticCurveTo(pts[i].x,pts[i].y,(pts[i].x+pts[i+1].x)/2,(pts[i].y+pts[i+1].y)/2)}const l=pts[pts.length-1];ctx.lineTo(l.x,l.y)}
+  ctx.stroke();
+}
+function shape(){
+  const a=pts[0],b=pts[pts.length-1];ctx.beginPath();
+  if(S.tool==='line'){ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)}
+  else if(S.tool==='rect')ctx.rect(a.x,a.y,b.x-a.x,b.y-a.y);
+  else ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(b.x-a.x)/2,Math.abs(b.y-a.y)/2,0,0,7);
+  S.fill&&S.tool!=='line'?ctx.fill():ctx.stroke();
+}
+function render(){
+  ctx.putImageData(base,0,0);ctx.save();
+  ctx.lineCap=ctx.lineJoin='round';ctx.strokeStyle=ctx.fillStyle=S.color;ctx.globalAlpha=S.alpha;ctx.lineWidth=S.size;
+  if(S.tool==='eraser'){ctx.strokeStyle='#fff';ctx.globalAlpha=1}
+  if(S.tool==='brush'){ctx.shadowBlur=S.size;ctx.shadowColor=S.color}
+  each(isShape()?shape:strokePath);ctx.restore();
+}
+function spray(p){
+  ctx.save();ctx.fillStyle=S.color;ctx.globalAlpha=S.alpha*.6;
+  each(()=>{for(let i=0;i<S.size*2;i++){const a=Math.random()*6.283,r=Math.random()*S.size*2.5;ctx.fillRect(p.x+Math.cos(a)*r,p.y+Math.sin(a)*r,1.5,1.5)}});
+  ctx.restore();
+}
+function flood(sx,sy){
+  sx|=0;sy|=0;const id=ctx.getImageData(0,0,W,H),d=id.data,n=parseInt(S.color.slice(1),16),r=n>>16&255,g=n>>8&255,b=n&255;
+  const i0=(sy*W+sx)*4,tr=d[i0],tg=d[i0+1],tb=d[i0+2];
+  if(Math.abs(tr-r)+Math.abs(tg-g)+Math.abs(tb-b)<4)return;
+  const ok=i=>Math.abs(d[i]-tr)+Math.abs(d[i+1]-tg)+Math.abs(d[i+2]-tb)<=48;
+  const seen=new Uint8Array(W*H),st=[sy*W+sx];
+  while(st.length){
+    const p=st.pop();if(seen[p]||!ok(p*4))continue;seen[p]=1;
+    const i=p*4,x=p%W;d[i]=r;d[i+1]=g;d[i+2]=b;d[i+3]=255;
+    if(x>0)st.push(p-1);if(x<W-1)st.push(p+1);if(p>=W)st.push(p-W);if(p<W*H-W)st.push(p+W);
+  }
+  ctx.putImageData(id,0,0);
+}
+cv.addEventListener('pointerdown',e=>{
+  cv.setPointerCapture(e.pointerId);const p=pos(e);
+  if(S.tool==='fill'){flood(p.x,p.y);push();return}
+  if(S.tool==='pick'){const d=ctx.getImageData(p.x|0,p.y|0,1,1).data;setColor('#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join(''));return}
+  drawing=true;pts=[p];base=snap();
+  if(S.tool==='spray'){spray(p);timer=setInterval(()=>spray(pts[pts.length-1]),30)}else render();
+});
+cv.addEventListener('pointermove',e=>{
+  const p=pos(e);$('#info').textContent=`${W} × ${H} px · x ${p.x|0}, y ${p.y|0}`;
+  if(!drawing)return;
+  if(isShape())pts=[pts[0],p];else(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(ev=>pts.push(pos(ev)));
+  if(S.tool!=='spray')render();else pts[pts.length-1]=p;
+});
+const end=()=>{if(!drawing)return;drawing=false;clearInterval(timer);push()};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+
+/* tampilan pas di layar */
+function fit(){const k=Math.min((stage.clientWidth-32)/W,(stage.clientHeight-32)/H);cv.style.width=W*k+'px';cv.style.height=H*k+'px'}
+new ResizeObserver(fit).observe(stage);fit();
+
+/* berkas, clipboard, tema */
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+function putImg(src){const im=new Image();im.onload=()=>{const k=Math.min(1,W/im.width,H/im.height);ctx.drawImage(im,0,0,im.width*k,im.height*k);push();toast('Gambar ditempel')};im.src=src}
+$('#undo').onclick=undoF;$('#redo').onclick=redoF;
+$('#clr').onclick=()=>{ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);push();toast('Kanvas dikosongkan. Tekan Ctrl+Z untuk membatalkan')};
+$('#open').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{const f=e.target.files[0];f&&putImg(URL.createObjectURL(f));e.target.value=''};
+$('#save').onclick=()=>{const a=document.createElement('a');a.download='lukisan.png';a.href=cv.toDataURL('image/png');a.click();toast('Tersimpan sebagai lukisan.png')};
+$('#copy').onclick=()=>cv.toBlob(b=>navigator.clipboard.write([new ClipboardItem({'image/png':b})]).then(()=>toast('Gambar disalin')).catch(()=>toast('Browser tidak mengizinkan menyalin')));
+$('#theme').onclick=()=>document.body.classList.toggle('light');
+addEventListener('paste',e=>{const f=[...e.clipboardData.items].find(i=>i.type.startsWith('image/'));f&&putImg(URL.createObjectURL(f.getAsFile()))});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];f&&f.type.startsWith('image/')&&putImg(URL.createObjectURL(f))});
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase(),m=e.ctrlKey||e.metaKey;
+  if(m&&k==='z'){e.preventDefault();e.shiftKey?redoF():undoF()}
+  else if(m&&k==='y'){e.preventDefault();redoF()}
+  else if(m||e.altKey)return;
+  else if(KEYS[k])setTool(KEYS[k]);
+  else if(k==='[')setSize(S.size-4);
+  else if(k===']')setSize(S.size+4);
+});
+fetch('/api/config').then(r=>r.json()).then(c=>{$('#nm').textContent=c.name;document.title=c.name}).catch(()=>{});
+</script>
+</body>
+</html>
